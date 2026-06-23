@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0F172A">
+<title>Fuel Tracker</title>
+<style>
+  :root {
+    --navy:      #0F172A;
+    --navyMid:   #1E293B;
+    --navyLight: #334155;
+    --cream:     #F8F5F0;
+    --citrus:    #84CC16;
+    --coral:     #F97316;
+    --rose:      #F43F5E;
+    --sky:       #38BDF8;
+    --amber:     #F59E0B;
+    --purple:    #A78BFA;
+    --muted:     #94A3B8;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--navy);
+    color: var(--cream);
+    font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+    font-size: 15px;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    position: relative;
+    padding-bottom: 70px;
+  }
+
+  /* ── Scrollable page areas ── */
+  .page { display: none; padding: 12px 18px 0; }
+  .page.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--navyMid);
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+  }
+
+  /* ── Buttons ── */
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 10px 18px;
+    transition: opacity .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:active { opacity: .75; }
+  .btn-primary   { background: var(--citrus); color: var(--navy); }
+  .btn-secondary { background: var(--navyLight); color: var(--cream); }
+  .btn-amber     { background: var(--amber); color: var(--navy); }
+  .btn-sky       { background: transparent; color: var(--sky); border: 1.5px solid var(--navyLight); }
+  .btn-danger    { background: transparent; color: var(--muted); }
+  .btn-full      { width: 100%; }
+  .btn-small     { padding: 6px 12px; font-size: 13px; }
+
+  /* ── Inputs ── */
+  input[type="text"], input[type="number"], input[type="search"] {
+    width: 100%;
+    background: var(--navyLight);
+    border: 1.5px solid var(--navyLight);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--cream);
+    font-family: inherit;
+    font-size: 15px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input:focus { border-color: var(--citrus); }
+  input::placeholder { color: var(--muted); }
+  input[type="number"]::-webkit-inner-spin-button { opacity: .4; }
+
+  /* ── Header ── */
+  #header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 20px 18px 0;
+  }
+  #header-label { font-size: 11px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+  #header-date  { font-size: 20px; font-weight: 800; margin-top: 2px; display: flex; align-items: center; gap: 8px; }
+  .today-pill {
+    font-size: 11px; background: var(--citrus); color: var(--navy);
+    border-radius: 6px; padding: 2px 7px; font-weight: 700;
+  }
+
+  /* ── Score badge (top right) ── */
+  #score-badge {
+    cursor: pointer;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  #score-badge-wrap { position: relative; width: 64px; height: 64px; }
+  #score-badge-wrap svg { display: block; }
+  #score-badge-inner {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  #score-num   { font-size: 18px; font-weight: 900; line-height: 1; }
+  #score-label { font-size: 8px; color: var(--muted); }
+  #bonus-badge { font-size: 10px; color: var(--amber); font-weight: 700; margin-top: 2px; }
+
+  /* ── Day strip ── */
+  #day-strip {
+    display: flex;
+    gap: 5px;
+    padding: 12px 18px 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  #day-strip::-webkit-scrollbar { display: none; }
+  .day-btn {
+    flex: 0 0 auto;
+    background: var(--navyMid);
+    color: var(--cream);
+    border: 1.5px solid transparent;
+    border-radius: 11px;
+    padding: 6px 9px;
+    font-size: 11px;
+    font-weight: 500;
+    text-align: center;
+    min-width: 42px;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .day-btn.active    { background: var(--citrus); color: var(--navy); font-weight: 800; }
+  .day-btn.over      { border-color: var(--rose); color: var(--rose); }
+  .day-btn.submitted { border-color: var(--purple); }
+  .day-btn .day-sub  { font-size: 9px; margin-top: 2px; color: inherit; opacity: .75; }
+
+  /* ── Calorie + Score hero row ── */
+  .hero-row { display: flex; gap: 14px; align-items: center; }
+  .ring-wrap { position: relative; flex-shrink: 0; }
+  .ring-wrap svg { display: block; transform: rotate(-90deg); }
+  .ring-inner {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .ring-cals     { font-size: 28px; font-weight: 900; line-height: 1; }
+  .ring-sublabel { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+  .hero-info { flex: 1; }
+  .remaining-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .remaining-value { font-size: 24px; font-weight: 800; }
+  .remaining-value span { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .limit-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .score-mini {
+    margin-top: 8px; background: var(--navyLight);
+    border-radius: 8px; padding: 6px 10px;
+  }
+  .score-mini-label { font-size: 10px; color: var(--muted); }
+  .score-mini-val   { font-size: 16px; font-weight: 800; color: var(--amber); }
+  .score-mini-val span { font-size: 10px; font-weight: 400; color: var(--muted); }
+
+  /* ── Checklist ── */
+  .check-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--navyLight);
+  }
+  .check-row:last-child { border-bottom: none; }
+  .check-box {
+    width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+    background: var(--navyLight); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s;
+    user-select: none;
+  }
+  .check-box.checked { background: var(--citrus); }
+  .check-box.checked::after { content: "✓"; color: var(--navy); font-size: 13px; font-weight: 900; }
+  .check-box.auto     { cursor: default; background: var(--navyLight); }
+  .check-box.auto.checked { background: var(--citrus); }
+  .check-box.auto::after  { content: "⚡"; font-size: 12px; color: var(--muted); }
+  .check-box.auto.checked::after { content: "✓"; }
+  .check-box.disabled { cursor: default; opacity: .7; }
+  .check-info       { flex: 1; }
+  .check-title      { font-size: 14px; font-weight: 600; }
+  .check-title.dim  { color: var(--muted); }
+  .check-subtitle   { font-size: 11px; color: var(--muted); }
+  .check-pts        { font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+  .check-pts.earned { color: var(--citrus); }
+
+  /* ── Submit section ── */
+  #submit-area { margin-top: 4px; }
+  #confirm-box {
+    background: var(--navyLight);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  #confirm-box p      { font-size: 13px; margin-bottom: 10px; }
+  #confirm-box strong { color: var(--amber); }
+  #confirm-box small  { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .confirm-btns { display: flex; gap: 8px; }
+  .confirm-btns button { flex: 1; }
+
+  /* ── Submit result banner ── */
+  #result-banner {
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    text-align: center;
+    display: none;
+  }
+  #result-banner.visible { display: block; }
+  #result-banner .result-icon { font-size: 22px; margin-bottom: 4px; }
+  #result-banner .result-title { font-weight: 800; font-size: 15px; }
+  #result-banner .result-sub   { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Food search ── */
+  #food-results {
+    background: var(--navyLight);
+    border-radius: 10px;
+    margin-top: 6px;
+    max-height: 170px;
+    overflow-y: auto;
+    display: none;
+  }
+  #food-results.visible { display: block; }
+  .food-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--navy);
+    cursor: pointer;
+    font-size: 13px;
+    transition: background .1s;
+  }
+  .food-item:last-child { border-bottom: none; }
+  .food-item:hover, .food-item:active { background: var(--navy); }
+  .food-item .food-cals { color: var(--citrus); font-weight: 700; }
+  .food-no-result { padding: 10px 14px; color: var(--muted); font-size: 13px; }
+  .food-no-result a { color: var(--sky); cursor: pointer; text-decoration: none; }
+
+  /* ── New food form ── */
+  #new-food-form {
+    background: var(--navyLight);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 8px;
+    display: none;
+  }
+  #new-food-form.visible { display: block; }
+  #new-food-form .form-title { font-size: 13px; font-weight: 700; color: var(--sky); margin-bottom: 8px; }
+  #new-food-form input { margin-bottom: 8px; }
+  .form-btns { display: flex; gap: 8px; }
+
+  /* ── Multipliers ── */
+  #multiplier-section { margin-top: 10px; display: none; }
+  #multiplier-section.visible { display: block; }
+  .mult-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  #mult-btns  { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+  .mult-btn {
+    background: var(--navyLight); color: var(--cream);
+    border: none; border-radius: 8px; padding: 6px 11px;
+    cursor: pointer; font-weight: 700; font-size: 12px;
+    transition: background .1s, color .1s;
+  }
+  .mult-btn.active { background: var(--citrus); color: var(--navy); }
+  .mult-total {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+  }
+  .mult-total-label { font-size: 12px; color: var(--muted); }
+  .mult-total-val   { font-size: 20px; font-weight: 800; color: var(--citrus); }
+
+  /* ── Food log ── */
+  .log-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--navyLight);
+  }
+  .log-item:last-child { border-bottom: none; }
+  .log-name    { font-size: 13px; font-weight: 600; }
+  .log-meta    { font-size: 11px; color: var(--muted); }
+  .log-cals    { font-weight: 800; color: var(--citrus); margin-right: 8px; }
+  .log-remove  { background: none; border: none; color: var(--muted); font-size: 15px; padding: 0; cursor: pointer; font-weight: 400; }
+  .log-total   { display: flex; justify-content: flex-end; margin-top: 6px; font-size: 13px; font-weight: 800; }
+  .log-total span:first-child { color: var(--muted); margin-right: 8px; }
+
+  /* ── Score page ── */
+  #score-big {
+    font-size: 72px; font-weight: 900; line-height: 1;
+    text-align: center; padding: 20px 0 4px;
+  }
+  .score-zero-msg { font-size: 13px; color: var(--amber); font-weight: 700; text-align: center; margin-bottom: 12px; }
+  #set-score-row  { text-align: center; margin-top: 12px; }
+  #set-score-inline {
+    display: none;
+    margin-top: 12px;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+  }
+  #set-score-inline.visible { display: flex; }
+  #set-score-inline input   { width: 120px; text-align: center; font-size: 20px; font-weight: 800; }
+
+  .bonus-row {
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .bonus-count { font-size: 32px; font-weight: 900; color: var(--amber); min-width: 36px; text-align: center; }
+  .bonus-btns  { display: flex; align-items: center; gap: 10px; }
+  .bonus-adj   { padding: 6px 14px; font-size: 18px; }
+
+  .score-guide-row {
+    display: flex; justify-content: space-between;
+    padding: 7px 0; border-bottom: 1px solid var(--navyLight);
+    font-size: 13px;
+  }
+  .score-guide-row:last-child { border-bottom: none; }
+  .score-guide-pts { color: var(--citrus); font-weight: 700; }
+
+  .submitted-row {
+    display: flex; justify-content: space-between;
+    padding: 7px 0; border-bottom: 1px solid var(--navyLight);
+    font-size: 13px;
+  }
+  .submitted-row:last-child { border-bottom: none; }
+  .submitted-day  { color: var(--muted); }
+  .submitted-pts  { color: var(--purple); font-weight: 700; }
+
+  /* ── Week page ── */
+  .week-stats {
+    display: flex; gap: 0; padding: 0; overflow: hidden;
+  }
+  .week-stat {
+    flex: 1; text-align: center; padding: 14px 4px;
+    border-right: 1px solid var(--navyLight);
+  }
+  .week-stat:last-child { border-right: none; }
+  .week-stat-val   { font-size: 22px; font-weight: 900; }
+  .week-stat-label { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+  .week-day-card {
+    background: var(--navyMid);
+    border-radius: 16px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  .week-day-card:active { opacity: .8; }
+  .week-day-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+  .week-day-name   { font-weight: 700; font-size: 14px; }
+  .week-day-meta   { font-size: 11px; color: var(--muted); margin-left: 5px; }
+  .week-day-cals   { font-size: 14px; font-weight: 800; text-align: right; }
+  .week-day-sub    { font-size: 11px; }
+  .prog-bar        { height: 5px; background: var(--navyLight); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+  .prog-fill       { height: 100%; border-radius: 3px; transition: width .3s; }
+  .check-icons     { display: flex; gap: 6px; }
+  .check-icon      { font-size: 13px; transition: opacity .2s; }
+
+  /* ── Settings page ── */
+  .setting-label { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+  .setting-hint  { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+
+  .custom-food-row {
+    display: flex; justify-content: space-between; padding: 7px 0;
+    border-bottom: 1px solid var(--navyLight); font-size: 13px;
+  }
+  .custom-food-row:last-child { border-bottom: none; }
+
+  /* ── Bottom nav ── */
+  #bottom-nav {
+    position: fixed;
+    bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 480px;
+    background: var(--navyMid);
+    border-top: 1px solid var(--navyLight);
+    display: flex;
+    z-index: 100;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .nav-btn {
+    flex: 1; padding: 10px 0;
+    background: none; border: none; border-radius: 0;
+    color: var(--muted); cursor: pointer;
+    font-size: 11px; font-weight: 400;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    transition: color .15s;
+  }
+  .nav-btn.active { color: var(--citrus); font-weight: 700; }
+  .nav-btn .nav-icon { font-size: 18px; }
+
+  /* ── Misc ── */
+  .section-title {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 18px; font-weight: 800; margin-bottom: 12px;
+  }
+  .submitted-label { font-size: 12px; color: var(--purple); font-weight: 600; }
+  .card-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+  .card-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .text-muted  { color: var(--muted); }
+  .text-citrus { color: var(--citrus); }
+  .text-rose   { color: var(--rose); }
+  .text-amber  { color: var(--amber); }
+  .text-purple { color: var(--purple); }
+  .text-sky    { color: var(--sky); }
+  .mt4  { margin-top: 4px; }
+  .mt8  { margin-top: 8px; }
+  .mt12 { margin-top: 12px; }
+  .gap8 { display: flex; gap: 8px; }
+  .add-custom-btn { margin-top: 8px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <div id="header">
+    <div>
+      <div id="header-label">Fuel Tracker</div>
+      <div id="header-date"></div>
+    </div>
+    <div id="score-badge">
+      <div id="score-badge-wrap">
+        <svg id="score-ring-svg" width="64" height="64">
+          <circle id="score-ring-track" cx="32" cy="32" r="26" fill="none" stroke="var(--navyLight)" stroke-width="8"/>
+          <circle id="score-ring-fill"  cx="32" cy="32" r="26" fill="none" stroke="var(--citrus)"    stroke-width="8"
+            stroke-linecap="round" style="transition: stroke-dashoffset .5s ease, stroke .3s;"/>
+        </svg>
+        <div id="score-badge-inner">
+          <div id="score-num">—</div>
+          <div id="score-label">pts left</div>
+        </div>
+      </div>
+      <div id="bonus-badge"></div>
+    </div>
+  </div>
+
+  <!-- Day strip -->
+  <div id="day-strip"></div>
+
+  <!-- ══ TODAY page ══ -->
+  <div id="page-today" class="page active">
+
+    <!-- Hero row -->
+    <div class="card">
+      <div class="hero-row">
+        <div class="ring-wrap" style="width:140px;height:140px;">
+          <svg id="fuel-ring-svg" width="140" height="140">
+            <circle id="fuel-track" cx="70" cy="70" r="63" fill="none" stroke="var(--navyLight)" stroke-width="9"/>
+            <circle id="fuel-fill"  cx="70" cy="70" r="63" fill="none" stroke="var(--citrus)" stroke-width="9"
+              stroke-linecap="round" style="transition: stroke-dashoffset .4s ease, stroke .3s;"/>
+          </svg>
+          <div class="ring-inner">
+            <div id="ring-cals" class="ring-cals">0</div>
+            <div id="ring-sub"  class="ring-sublabel">of 2000</div>
+          </div>
+        </div>
+        <div class="hero-info">
+          <div class="remaining-label">Remaining</div>
+          <div id="remaining-val" class="remaining-value">— <span>kcal</span></div>
+          <div id="limit-label" class="limit-label"></div>
+          <div class="score-mini">
+            <div class="score-mini-label">Today's score</div>
+            <div id="score-mini-val" class="score-mini-val">0 <span>pts potential</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Checklist -->
+    <div class="card">
+      <div class="card-title-row">
+        <div class="card-title" style="margin-bottom:0">Daily Checklist</div>
+        <div id="submitted-label" class="submitted-label" style="display:none">✓ Submitted</div>
+      </div>
+
+      <!-- Calories (auto) -->
+      <div class="check-row">
+        <div id="cal-check-box" class="check-box auto"></div>
+        <div class="check-info">
+          <div id="cal-check-title" class="check-title dim">Calories under limit</div>
+          <div id="cal-check-sub" class="check-subtitle">Auto — no food logged yet</div>
+        </div>
+        <div id="cal-check-pts" class="check-pts">+3pts</div>
+      </div>
+
+      <!-- Tablet -->
+      <div class="check-row">
+        <div id="tablet-box" class="check-box" data-key="tablet"></div>
+        <div class="check-info">
+          <div id="tablet-title" class="check-title dim">Tablet</div>
+          <div class="check-subtitle">Took daily tablet</div>
+        </div>
+        <div id="tablet-pts" class="check-pts">+1pt</div>
+      </div>
+
+      <!-- Office -->
+      <div class="check-row">
+        <div id="office-box" class="check-box" data-key="office"></div>
+        <div class="check-info">
+          <div id="office-title" class="check-title dim">Work in office</div>
+          <div class="check-subtitle">Worked from office today</div>
+        </div>
+        <div id="office-pts" class="check-pts">+2pts</div>
+      </div>
+
+      <!-- Steps -->
+      <div class="check-row" style="flex-wrap:wrap;gap:6px 10px;">
+        <div id="steps-box" class="check-box auto"></div>
+        <div class="check-info">
+          <div id="steps-title" class="check-title dim">Steps today</div>
+          <div id="steps-sub" class="check-subtitle">>10,000 for 1pt, +1 per 5,000 after</div>
+        </div>
+        <div id="steps-pts" class="check-pts">+0pts</div>
+        <div style="width:100%;padding-left:32px;">
+          <input id="steps-input" type="number" placeholder="Enter step count…" min="0" style="margin-top:4px;">
+        </div>
+      </div>
+
+      <!-- Submit area -->
+      <div id="submit-area" class="mt4">
+        <button id="submit-btn" class="btn-amber btn-full">Submit Day — Earn 0 pts</button>
+        <div id="confirm-box" style="display:none">
+          <p>Lock in <strong id="confirm-pts">0 points</strong> for today?<br>
+          <small id="confirm-score-change"></small>
+          <small id="confirm-bonus-msg" style="color:var(--amber);display:none">🏅 Bonus will be awarded!</small>
+          </p>
+          <div class="confirm-btns">
+            <button id="confirm-yes" class="btn-amber">Confirm</button>
+            <button id="confirm-no"  class="btn-secondary">Cancel</button>
+          </div>
+        </div>
+        <div id="submitted-done" style="display:none;text-align:center;padding:10px 0 4px;color:var(--purple);font-size:13px;font-weight:700;"></div>
+      </div>
+    </div>
+
+    <!-- Result banner -->
+    <div id="result-banner" class="card">
+      <div class="result-icon" id="result-icon"></div>
+      <div class="result-title" id="result-title"></div>
+      <div class="result-sub"   id="result-sub"></div>
+    </div>
+
+    <!-- Add Food -->
+    <div class="card">
+      <div class="card-title">+ Add Food</div>
+      <input id="food-search" type="search" placeholder="Search foods…" autocomplete="off">
+      <div id="food-results"></div>
+      <div id="new-food-form">
+        <div class="form-title">New Food</div>
+        <input id="new-food-name" type="text"   placeholder="Name">
+        <input id="new-food-cals" type="number" placeholder="Calories per serve" min="0">
+        <div class="form-btns">
+          <button id="save-new-food" class="btn-sky">Save &amp; Select</button>
+          <button id="cancel-new-food" class="btn-secondary btn-small">Cancel</button>
+        </div>
+      </div>
+      <div id="multiplier-section">
+        <div id="mult-label" class="mult-label">Serve size — ? kcal per serve</div>
+        <div id="mult-btns"></div>
+        <div class="mult-total">
+          <span class="mult-total-label">Total:</span>
+          <span id="mult-total-val" class="mult-total-val">0 kcal</span>
+        </div>
+        <button id="add-entry-btn" class="btn-primary btn-full">Add to day</button>
+        <div id="add-success" style="display:none;text-align:center;color:var(--citrus);font-size:12px;font-weight:700;margin-top:6px;"></div>
+      </div>
+      <button id="show-new-food-btn" class="btn-sky btn-small add-custom-btn">+ Create custom food</button>
+    </div>
+
+    <!-- Food log -->
+    <div id="food-log-card" class="card" style="display:none">
+      <div class="card-title">Food Log</div>
+      <div id="food-log-list"></div>
+      <div class="log-total">
+        <span>Total</span>
+        <span id="log-total-val"></span>
+      </div>
+    </div>
+
+    <button class="btn-secondary btn-full" onclick="showPage('week')" style="margin-bottom:10px;">📊 Week Summary</button>
+  </div>
+
+  <!-- ══ SCORE page ══ -->
+  <div id="page-score" class="page">
+    <div class="section-title">Score Board <button class="btn-secondary btn-small" onclick="showPage('today')">← Back</button></div>
+
+    <div class="card" style="text-align:center;padding:20px 16px;">
+      <div style="font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:8px;">Points Remaining</div>
+      <div id="score-big"></div>
+      <div id="score-zero-msg" class="score-zero-msg" style="display:none">🏅 Score at zero — submit a day to earn a bonus!</div>
+      <div id="set-score-row">
+        <button id="show-set-score" class="btn-sky btn-small">Set Score</button>
+      </div>
+      <div id="set-score-inline">
+        <input id="set-score-input" type="number" style="width:120px;text-align:center;font-size:20px;font-weight:800;" min="0">
+        <button id="apply-set-score" class="btn-primary">Set</button>
+        <button id="cancel-set-score" class="btn-secondary btn-small">✕</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🏅 Bonus Count</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Awarded each time score hits zero</div>
+      <div class="bonus-row">
+        <div>
+          <div style="font-size:12px;color:var(--muted);">Bonus medals earned</div>
+        </div>
+        <div class="bonus-btns">
+          <button class="btn-secondary bonus-adj" id="bonus-dec">−</button>
+          <div class="bonus-count" id="bonus-count">0</div>
+          <button class="btn-secondary bonus-adj" id="bonus-inc">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Scoring Guide</div>
+      <div class="score-guide-row"><span>🥗 Calories under limit</span><span class="score-guide-pts">3 pts</span></div>
+      <div class="score-guide-row"><span>💊 Tablet</span><span class="score-guide-pts">1 pt</span></div>
+      <div class="score-guide-row"><span>🏢 Work in office</span><span class="score-guide-pts">2 pts</span></div>
+      <div class="score-guide-row"><span>👟 &gt;10,000 steps</span><span class="score-guide-pts">1 pt</span></div>
+      <div class="score-guide-row"><span>👟 +1 per 5,000 steps after</span><span class="score-guide-pts">+1 pt</span></div>
+    </div>
+
+    <div id="submitted-history-card" class="card" style="display:none">
+      <div class="card-title">Submitted Days</div>
+      <div id="submitted-history-list"></div>
+    </div>
+  </div>
+
+  <!-- ══ WEEK page ══ -->
+  <div id="page-week" class="page">
+    <div class="section-title">Week Summary <button class="btn-secondary btn-small" onclick="showPage('today')">← Back</button></div>
+    <div id="week-stats-row" class="card week-stats"></div>
+    <div id="week-days-list"></div>
+    <div id="week-verdict" class="card" style="display:none;text-align:center;padding:16px;"></div>
+  </div>
+
+  <!-- ══ SETTINGS page ══ -->
+  <div id="page-settings" class="page">
+    <div class="section-title">Settings <button class="btn-secondary btn-small" onclick="showPage('today')">← Back</button></div>
+    <div class="card">
+      <div class="setting-label">📅 Weekday limit (Mon–Thu)</div>
+      <div class="setting-hint">Calories allowed Monday through Thursday</div>
+      <input id="wd-limit" type="number" min="500" max="9999">
+    </div>
+    <div class="card">
+      <div class="setting-label">🏖 Weekend limit (Fri–Sun)</div>
+      <div class="setting-hint">Calories allowed Friday through Sunday</div>
+      <input id="we-limit" type="number" min="500" max="9999">
+    </div>
+    <button id="save-settings" class="btn-primary btn-full">Save Settings</button>
+    <div id="custom-foods-card" class="card mt12" style="display:none">
+      <div class="card-title">My Custom Foods</div>
+      <div id="custom-foods-list"></div>
+    </div>
+  </div>
+
+  <!-- Bottom nav -->
+  <nav id="bottom-nav">
+    <button class="nav-btn active" data-page="today">
+      <span class="nav-icon">🍽</span><span>Today</span>
+    </button>
+    <button class="nav-btn" data-page="score">
+      <span class="nav-icon">🏅</span><span>Score</span>
+    </button>
+    <button class="nav-btn" data-page="week">
+      <span class="nav-icon">📊</span><span>Week</span>
+    </button>
+    <button class="nav-btn" data-page="settings">
+      <span class="nav-icon">⚙</span><span>Settings</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════════════════════
+// DATA & STORAGE
+// ══════════════════════════════════════════════════════════════
+const STORE_KEY = 'fuel_tracker_v1';
+
+const BUILTIN_FOODS = [
+  {id:'b1',  name:'Apple (medium)',             cal:95  },
+  {id:'b2',  name:'Banana (medium)',            cal:105 },
+  {id:'b3',  name:'Orange',                     cal:62  },
+  {id:'b4',  name:'Grapes (100g)',              cal:69  },
+  {id:'b5',  name:'Avocado (half)',             cal:120 },
+  {id:'b6',  name:'White rice (cooked, 100g)',  cal:130 },
+  {id:'b7',  name:'Brown rice (cooked, 100g)',  cal:123 },
+  {id:'b8',  name:'White bread (1 slice)',      cal:79  },
+  {id:'b9',  name:'Wholemeal bread (1 slice)',  cal:72  },
+  {id:'b10', name:'Pasta (cooked, 100g)',       cal:158 },
+  {id:'b11', name:'Chicken breast (100g)',      cal:165 },
+  {id:'b12', name:'Salmon (100g)',              cal:208 },
+  {id:'b13', name:'Egg (large, boiled)',        cal:78  },
+  {id:'b14', name:'Milk (full fat, 250ml)',     cal:155 },
+  {id:'b15', name:'Greek yogurt (plain, 100g)',cal:59  },
+  {id:'b16', name:'Cheddar cheese (30g)',       cal:121 },
+  {id:'b17', name:'Almonds (30g)',              cal:174 },
+  {id:'b18', name:'Peanut butter (1 tbsp)',     cal:94  },
+  {id:'b19', name:'Coffee (black)',             cal:2   },
+  {id:'b20', name:'Flat white',                 cal:120 },
+  {id:'b21', name:'Orange juice (250ml)',       cal:110 },
+  {id:'b22', name:'Coca-Cola (375ml)',          cal:156 },
+  {id:'b23', name:'Chocolate bar (50g)',        cal:265 },
+  {id:'b24', name:'Potato chips (30g)',         cal:155 },
+  {id:'b25', name:'Caesar salad (200g)',        cal:170 },
+  {id:'b26', name:'Big Mac',                    cal:563 },
+  {id:'b27', name:'Meat pie',                   cal:450 },
+  {id:'b28', name:'Sushi roll (6 pcs)',         cal:250 },
+  {id:'b29', name:'Steak (100g, grilled)',      cal:271 },
+  {id:'b30', name:'Butter (1 tsp)',             cal:35  },
+];
+
+const MULTIPLIERS = [
+  {label:'¼',  val:0.25},
+  {label:'½',  val:0.5 },
+  {label:'¾',  val:0.75},
+  {label:'1×', val:1   },
+  {label:'1½', val:1.5 },
+  {label:'2×', val:2   },
+  {label:'3×', val:3   },
+];
+
+function defaultStore() {
+  return {
+    settings:      { weekdayLimit:2000, weekendLimit:2400 },
+    days:          {},   // { "YYYY-MM-DD": [{id,name,cal,mult,time}] }
+    foods:         [],   // user custom foods
+    score:         { total:30, bonus:0 },
+    checklists:    {},   // { "YYYY-MM-DD": { tablet:bool, office:bool, steps:str } }
+    submittedDays: {},   // { "YYYY-MM-DD": ptsEarned }
+  };
+}
+
+let S = defaultStore();
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // migrations / defaults
+      S = Object.assign(defaultStore(), parsed);
+      if (!S.score)         S.score         = { total:30, bonus:0 };
+      if (!S.checklists)    S.checklists    = {};
+      if (!S.submittedDays) S.submittedDays = {};
+    }
+  } catch(e) { S = defaultStore(); }
+}
+function persist() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════
+// DATE HELPERS
+// ══════════════════════════════════════════════════════════════
+const DAY_SHORT  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAY_FULL   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+function todayKey() {
+  const d = new Date();
+  return fmtKey(d);
+}
+function fmtKey(d) {
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+}
+function pad2(n) { return String(n).padStart(2,'0'); }
+function keyToDate(k) {
+  const [y,m,d] = k.split('-').map(Number);
+  return new Date(y,m-1,d);
+}
+function isWeekend(dk) {
+  const day = keyToDate(dk).getDay();
+  return day===0||day===5||day===6;
+}
+function getWeekDays(dk) {
+  const d = keyToDate(dk);
+  const dow = d.getDay();
+  const diff = dow===0 ? -6 : 1-dow;
+  const mon = new Date(d);
+  mon.setDate(d.getDate()+diff);
+  return Array.from({length:7},(_,i)=>{
+    const x=new Date(mon); x.setDate(mon.getDate()+i); return fmtKey(x);
+  });
+}
+function formatDate(dk) {
+  const d = keyToDate(dk);
+  return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'});
+}
+
+// ══════════════════════════════════════════════════════════════
+// SCORE HELPERS
+// ══════════════════════════════════════════════════════════════
+function calcStepScore(steps) {
+  const n = parseInt(steps)||0;
+  if (n<10000) return 0;
+  return 1+Math.floor((n-10000)/5000);
+}
+function calcDayScore(cl, calsUnder) {
+  let s=0;
+  if (calsUnder)    s+=3;
+  if (cl.tablet)    s+=1;
+  if (cl.office)    s+=2;
+  s += calcStepScore(cl.steps);
+  return s;
+}
+function getChecklist(dk) {
+  return S.checklists[dk] || {tablet:false, office:false, steps:''};
+}
+function getDayEntries(dk) { return S.days[dk]||[]; }
+function getDayCalories(dk) {
+  return getDayEntries(dk).reduce((s,e)=>s+Math.round(e.cal*e.mult),0);
+}
+function getLimit(dk) {
+  return isWeekend(dk) ? S.settings.weekendLimit : S.settings.weekdayLimit;
+}
+function isSubmitted(dk) { return dk in S.submittedDays; }
+
+// ══════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════
+let selectedDay  = todayKey();
+let currentPage  = 'today';
+let selectedFood = null;   // { id, name, cal }
+let currentMult  = 1;
+let lastResult   = null;   // { earned, bonusAdded, newTotal }
+
+// ══════════════════════════════════════════════════════════════
+// RING HELPERS
+// ══════════════════════════════════════════════════════════════
+function setRing(fillEl, trackEl, pct, color, r) {
+  const circ = 2*Math.PI*r;
+  fillEl.setAttribute('stroke-dasharray', circ);
+  fillEl.setAttribute('stroke-dashoffset', circ*(1-Math.min(pct,1)));
+  fillEl.setAttribute('stroke', color);
+}
+
+// ══════════════════════════════════════════════════════════════
+// RENDER FUNCTIONS
+// ══════════════════════════════════════════════════════════════
+
+function renderHeader() {
+  const dk = selectedDay;
+  const d  = keyToDate(dk);
+  const isToday = dk===todayKey();
+  const headerDate = document.getElementById('header-date');
+  headerDate.innerHTML = formatDate(dk)
+    + (isToday ? ' <span class="today-pill">Today</span>' : '');
+
+  // Score ring
+  const total = S.score.total;
+  // estimate max as total + all submitted
+  const submitted = Object.values(S.submittedDays).reduce((a,b)=>a+b,0);
+  const max   = total+submitted||30;
+  const pct   = max>0 ? total/max : 0;
+  const color = pct>0.5?'var(--citrus)':pct>0.25?'var(--coral)':'var(--rose)';
+  const circ  = 2*Math.PI*26;
+  const fillEl = document.getElementById('score-ring-fill');
+  fillEl.setAttribute('stroke-dasharray', circ);
+  fillEl.setAttribute('stroke-dashoffset', circ*(1-Math.max(0,Math.min(pct,1))));
+  fillEl.setAttribute('stroke', color);
+  document.getElementById('score-num').textContent = total;
+  document.getElementById('bonus-badge').textContent = S.score.bonus>0 ? '🏅 ×'+S.score.bonus : '';
+  document.getElementById('score-badge').onclick = ()=>showPage('score');
+}
+
+function renderDayStrip() {
+  const strip = document.getElementById('day-strip');
+  strip.innerHTML='';
+  const days = getWeekDays(selectedDay);
+  days.forEach(dk=>{
+    const d    = keyToDate(dk);
+    const cals = getDayCalories(dk);
+    const lim  = getLimit(dk);
+    const over = cals>lim;
+    const sub  = isSubmitted(dk);
+    const active = dk===selectedDay;
+    const btn  = document.createElement('button');
+    btn.className = 'day-btn'+(active?' active':'')+(over&&!active?' over':'')+(sub&&!active?' submitted':'');
+    const pts  = sub ? S.submittedDays[dk] : '';
+    btn.innerHTML = `<div>${DAY_SHORT[d.getDay()]}</div><div style="font-size:9px;opacity:.7">${d.getDate()}</div>`
+      + (sub?`<div class="day-sub">✓${pts}pt</div>`:'');
+    btn.onclick=()=>{ selectedDay=dk; lastResult=null; renderAll(); };
+    strip.appendChild(btn);
+  });
+}
+
+function renderTodayPage() {
+  const dk    = selectedDay;
+  const cals  = getDayCalories(dk);
+  const lim   = getLimit(dk);
+  const over  = cals>lim;
+  const rem   = lim-cals;
+  const pct   = lim>0 ? cals/lim : 0;
+  const cl    = getChecklist(dk);
+  const under = cals>0 && cals<=lim;
+  const stepSc= calcStepScore(cl.steps);
+  const pot   = calcDayScore(cl, under);
+  const sub   = isSubmitted(dk);
+
+  // Fuel ring
+  const fuelColor = over?'var(--rose)':pct>0.85?'var(--coral)':'var(--citrus)';
+  setRing(document.getElementById('fuel-fill'), document.getElementById('fuel-track'), pct, fuelColor, 63);
+  document.getElementById('ring-cals').textContent = cals;
+  document.getElementById('ring-cals').style.color = over?'var(--rose)':'var(--cream)';
+  document.getElementById('ring-sub').textContent  = 'of '+lim;
+
+  // Remaining
+  const remEl = document.getElementById('remaining-val');
+  remEl.innerHTML = (rem<0?'−'+Math.abs(rem):rem)+' <span>kcal</span>';
+  remEl.style.color = rem<0?'var(--rose)':rem<lim*0.15?'var(--coral)':'var(--citrus)';
+
+  document.getElementById('limit-label').textContent =
+    (isWeekend(dk)?'🏖 Weekend':'📅 Weekday')+' · '+lim+' kcal';
+
+  // Score mini
+  const smv = document.getElementById('score-mini-val');
+  const dispPts = sub ? S.submittedDays[dk] : pot;
+  smv.innerHTML = dispPts+' <span>pts '+(sub?'submitted':'potential')+'</span>';
+
+  // Checklist rendering
+  // Calories
+  const calBox   = document.getElementById('cal-check-box');
+  const calTitle = document.getElementById('cal-check-title');
+  const calSub   = document.getElementById('cal-check-sub');
+  const calPts   = document.getElementById('cal-check-pts');
+  calBox.classList.toggle('checked', under);
+  calTitle.classList.toggle('dim', !under);
+  calPts.classList.toggle('earned', under);
+  calSub.textContent = cals>0
+    ? (under ? cals+' / '+lim+' ✓' : cals+' / '+lim+' — over limit')
+    : 'Auto — no food logged yet';
+
+  // Tablet
+  renderCheckbox('tablet-box','tablet-title','tablet-pts', cl.tablet, sub);
+  // Office
+  renderCheckbox('office-box','office-title','office-pts', cl.office, sub);
+
+  // Steps
+  const stepBox   = document.getElementById('steps-box');
+  const stepTitle = document.getElementById('steps-title');
+  const stepSub   = document.getElementById('steps-sub');
+  const stepPts   = document.getElementById('steps-pts');
+  const stepInp   = document.getElementById('steps-input');
+  stepBox.classList.toggle('checked', stepSc>0);
+  stepTitle.classList.toggle('dim', stepSc===0);
+  stepPts.textContent = '+'+stepSc+'pt'+(stepSc!==1?'s':'');
+  stepPts.classList.toggle('earned', stepSc>0);
+  stepSub.textContent = stepSc>0
+    ? cl.steps+' steps → +'+stepSc+'pt'+(stepSc>1?'s':'')
+    : '>10,000 for 1pt, +1 per 5,000 after';
+  if (!sub) {
+    stepInp.value       = cl.steps;
+    stepInp.style.display = '';
+  } else {
+    stepInp.style.display = 'none';
+  }
+
+  // Checkbox enable/disable
+  ['tablet-box','office-box'].forEach(id=>{
+    const el=document.getElementById(id);
+    if (sub) { el.classList.add('disabled'); el.style.pointerEvents='none'; }
+    else     { el.classList.remove('disabled'); el.style.pointerEvents=''; }
+  });
+
+  // Submitted label
+  document.getElementById('submitted-label').style.display = sub?'':'none';
+
+  // Submit area
+  const submitBtn  = document.getElementById('submit-btn');
+  const confirmBox = document.getElementById('confirm-box');
+  const subDone    = document.getElementById('submitted-done');
+  if (sub) {
+    submitBtn.style.display  = 'none';
+    confirmBox.style.display = 'none';
+    subDone.style.display    = 'block';
+    subDone.textContent      = '✓ '+S.submittedDays[dk]+' pts submitted for this day';
+  } else {
+    submitBtn.style.display  = 'block';
+    subDone.style.display    = 'none';
+    submitBtn.textContent    = 'Submit Day — Earn '+pot+' pts';
+  }
+
+  // Result banner
+  const banner = document.getElementById('result-banner');
+  if (lastResult) {
+    banner.classList.add('visible');
+    if (lastResult.bonusAdded) {
+      banner.style.background='#2D1A00';
+      banner.style.border='1px solid var(--amber)';
+      document.getElementById('result-icon').textContent='🏅';
+      document.getElementById('result-title').style.color='var(--amber)';
+      document.getElementById('result-title').textContent='Bonus Earned!';
+      document.getElementById('result-sub').textContent='Score reached zero — bonus #'+S.score.bonus+' awarded. Keep going!';
+    } else {
+      banner.style.background='var(--navyMid)';
+      banner.style.border='1px solid var(--purple)';
+      document.getElementById('result-icon').textContent='';
+      document.getElementById('result-title').style.color='var(--purple)';
+      document.getElementById('result-title').textContent='Day submitted — '+lastResult.earned+' pts earned';
+      document.getElementById('result-sub').textContent='Score remaining: '+lastResult.newTotal;
+    }
+  } else {
+    banner.classList.remove('visible');
+  }
+
+  // Food log
+  renderFoodLog();
+  // Multiplier total
+  updateMultTotal();
+}
+
+function renderCheckbox(boxId, titleId, ptsId, checked, disabled) {
+  const box   = document.getElementById(boxId);
+  const title = document.getElementById(titleId);
+  const pts   = document.getElementById(ptsId);
+  box.classList.toggle('checked', checked);
+  title.classList.toggle('dim', !checked);
+  pts.classList.toggle('earned', checked);
+}
+
+function renderFoodLog() {
+  const dk      = selectedDay;
+  const entries = getDayEntries(dk);
+  const logCard = document.getElementById('food-log-card');
+  if (!entries.length) { logCard.style.display='none'; return; }
+  logCard.style.display='block';
+  const list  = document.getElementById('food-log-list');
+  const total = getDayCalories(dk);
+  list.innerHTML = entries.map(e=>`
+    <div class="log-item">
+      <div>
+        <div class="log-name">${e.name}</div>
+        <div class="log-meta">${e.time} · ${e.mult!==1?e.mult+'× serve':'1 serve'}</div>
+      </div>
+      <div style="display:flex;align-items:center">
+        <span class="log-cals">${Math.round(e.cal*e.mult)}</span>
+        <button class="log-remove" data-id="${e.id}">✕</button>
+      </div>
+    </div>`).join('');
+  document.getElementById('log-total-val').textContent = total+' kcal';
+  document.getElementById('log-total-val').style.color =
+    total>getLimit(dk)?'var(--rose)':'var(--citrus)';
+
+  list.querySelectorAll('.log-remove').forEach(btn=>{
+    btn.onclick=()=>removeEntry(dk, btn.dataset.id);
+  });
+}
+
+function renderScorePage() {
+  const total = S.score.total;
+  const bigEl = document.getElementById('score-big');
+  bigEl.textContent = total;
+  bigEl.style.color = total===0?'var(--amber)':total<=5?'var(--rose)':total<=15?'var(--coral)':'var(--cream)';
+
+  document.getElementById('score-zero-msg').style.display = total===0?'block':'none';
+  document.getElementById('bonus-count').textContent = S.score.bonus;
+
+  // History
+  const entries = Object.entries(S.submittedDays).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,20);
+  const histCard = document.getElementById('submitted-history-card');
+  const histList = document.getElementById('submitted-history-list');
+  if (entries.length) {
+    histCard.style.display='block';
+    histList.innerHTML = entries.map(([dk,pts])=>`
+      <div class="submitted-row">
+        <span class="submitted-day">${formatDate(dk)}</span>
+        <span class="submitted-pts">−${pts} pts</span>
+      </div>`).join('');
+  } else {
+    histCard.style.display='none';
+  }
+}
+
+function renderWeekPage() {
+  const days = getWeekDays(selectedDay);
+
+  // Stats
+  const withData = days.filter(dk=>getDayCalories(dk)>0);
+  const under    = days.filter(dk=>getDayCalories(dk)>0&&getDayCalories(dk)<=getLimit(dk));
+  const over     = days.filter(dk=>getDayCalories(dk)>getLimit(dk));
+  const earned   = days.reduce((s,dk)=>s+(S.submittedDays[dk]||0),0);
+
+  const statsRow = document.getElementById('week-stats-row');
+  statsRow.innerHTML = [
+    {label:'Tracked',    val:withData.length, color:'var(--sky)'   },
+    {label:'Under limit',val:under.length,    color:'var(--citrus)'},
+    {label:'Over limit', val:over.length,     color:over.length>0?'var(--rose)':'var(--muted)'},
+    {label:'Pts earned', val:earned,          color:'var(--amber)' },
+  ].map((s,i)=>`
+    <div class="week-stat" ${i===3?'style="border-right:none"':''}>
+      <div class="week-stat-val" style="color:${s.color}">${s.val}</div>
+      <div class="week-stat-label">${s.label}</div>
+    </div>`).join('');
+
+  // Day cards
+  const listEl = document.getElementById('week-days-list');
+  listEl.innerHTML='';
+  days.forEach(dk=>{
+    const d    = keyToDate(dk);
+    const cals = getDayCalories(dk);
+    const lim  = getLimit(dk);
+    const ov   = cals>lim;
+    const pct  = cals>0 ? Math.min(cals/lim,1) : 0;
+    const sub  = isSubmitted(dk);
+    const pts  = S.submittedDays[dk];
+    const cl   = getChecklist(dk);
+    const isT  = dk===todayKey();
+
+    const progColor = ov?'var(--rose)':pct>0.85?'var(--coral)':'var(--citrus)';
+    const calColor  = cals===0?'var(--muted)':ov?'var(--rose)':'var(--citrus)';
+    const icons = [
+      {i:'🥗', done: cals>0&&cals<=lim},
+      {i:'💊', done: cl.tablet},
+      {i:'🏢', done: cl.office},
+      {i:'👟', done: calcStepScore(cl.steps)>0},
+    ].map(c=>`<span class="check-icon" style="opacity:${c.done?1:.25}">${c.i}</span>`).join('');
+
+    const card = document.createElement('div');
+    card.className='week-day-card';
+    card.innerHTML=`
+      <div class="week-day-header">
+        <div>
+          <span class="week-day-name">${DAY_FULL[d.getDay()]}</span>
+          <span class="week-day-meta">${d.getDate()}/${d.getMonth()+1}</span>
+          ${isT?'<span class="today-pill" style="font-size:9px">TODAY</span>':''}
+        </div>
+        <div style="text-align:right">
+          <div class="week-day-cals" style="color:${calColor}">
+            ${cals===0?'—':cals}${cals>0?' <span style="font-size:10px;font-weight:400;color:var(--muted)">/ '+lim+'</span>':''}
+          </div>
+          ${sub?'<div class="week-day-sub text-purple">✓ '+pts+' pts</div>':''}
+        </div>
+      </div>
+      ${cals>0?`<div class="prog-bar"><div class="prog-fill" style="width:${Math.min(pct*100,100)}%;background:${progColor}"></div></div>`:''}
+      <div class="check-icons">${icons}</div>`;
+    card.onclick=()=>{ selectedDay=dk; lastResult=null; showPage('today'); };
+    listEl.appendChild(card);
+  });
+
+  // Verdict
+  const tracked2 = days.filter(dk=>getDayCalories(dk)>0);
+  const verdict  = document.getElementById('week-verdict');
+  if (!tracked2.length) { verdict.style.display='none'; return; }
+  const ratio = over.length/tracked2.length;
+  const [msg,color] = ratio===0
+    ? ['Perfect week — every logged day under limit 🏆','var(--citrus)']
+    : ratio<=0.25
+    ? ['Great week — mostly on track 👍','var(--citrus)']
+    : ratio<=0.5
+    ? ['Decent effort — tighten up those over days 💪','var(--coral)']
+    : ['Tough week — every day is a fresh start 🔄','var(--rose)'];
+  verdict.style.display='block';
+  verdict.innerHTML=`<div style="font-size:13px;font-weight:700;color:${color}">${msg}</div>`;
+}
+
+function renderSettingsPage() {
+  document.getElementById('wd-limit').value = S.settings.weekdayLimit;
+  document.getElementById('we-limit').value = S.settings.weekendLimit;
+
+  const customCard = document.getElementById('custom-foods-card');
+  const customList = document.getElementById('custom-foods-list');
+  if (S.foods.length) {
+    customCard.style.display='block';
+    customList.innerHTML = S.foods.map(f=>`
+      <div class="custom-food-row">
+        <span>${f.name}</span>
+        <span style="color:var(--citrus);font-weight:700">${f.cal} kcal</span>
+      </div>`).join('');
+  } else {
+    customCard.style.display='none';
+  }
+}
+
+function renderMultipliers() {
+  const wrap = document.getElementById('mult-btns');
+  wrap.innerHTML='';
+  MULTIPLIERS.forEach(m=>{
+    const btn=document.createElement('button');
+    btn.className='mult-btn'+(m.val===currentMult?' active':'');
+    btn.textContent=m.label;
+    btn.onclick=()=>{ currentMult=m.val; renderMultipliers(); updateMultTotal(); };
+    wrap.appendChild(btn);
+  });
+}
+
+function updateMultTotal() {
+  const el=document.getElementById('mult-total-val');
+  if (!selectedFood) { el.textContent='0 kcal'; return; }
+  el.textContent=Math.round(selectedFood.cal*currentMult)+' kcal';
+  document.getElementById('mult-label').textContent=
+    'Serve size — '+selectedFood.cal+' kcal per serve';
+  document.getElementById('add-entry-btn').textContent=
+    'Add to '+formatDate(selectedDay);
+}
+
+function renderAll() {
+  renderHeader();
+  renderDayStrip();
+  if (currentPage==='today')    renderTodayPage();
+  else if (currentPage==='score')    renderScorePage();
+  else if (currentPage==='week')     renderWeekPage();
+  else if (currentPage==='settings') renderSettingsPage();
+}
+
+// ══════════════════════════════════════════════════════════════
+// PAGE NAVIGATION
+// ══════════════════════════════════════════════════════════════
+function showPage(name) {
+  currentPage = name;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.page===name);
+  });
+  renderAll();
+  window.scrollTo(0,0);
+}
+
+// ══════════════════════════════════════════════════════════════
+// FOOD ACTIONS
+// ══════════════════════════════════════════════════════════════
+function allFoods() { return [...BUILTIN_FOODS, ...S.foods]; }
+
+function showFoodResults(query) {
+  const resultsEl = document.getElementById('food-results');
+  if (!query) { resultsEl.classList.remove('visible'); resultsEl.innerHTML=''; return; }
+  const q   = query.toLowerCase();
+  const hits = allFoods().filter(f=>f.name.toLowerCase().includes(q)).slice(0,8);
+  if (!hits.length) {
+    resultsEl.innerHTML=`<div class="food-no-result">No match — <a id="create-link">Create "${escHtml(query)}"</a></div>`;
+    resultsEl.classList.add('visible');
+    document.getElementById('create-link').onclick=()=>{
+      document.getElementById('new-food-name').value=query;
+      showNewFoodForm();
+      resultsEl.classList.remove('visible');
+    };
+    return;
+  }
+  resultsEl.innerHTML = hits.map(f=>`
+    <div class="food-item" data-id="${f.id}">
+      <span>${escHtml(f.name)}</span>
+      <span class="food-cals">${f.cal}</span>
+    </div>`).join('');
+  resultsEl.classList.add('visible');
+  resultsEl.querySelectorAll('.food-item').forEach(el=>{
+    el.onclick=()=>{
+      const food = allFoods().find(f=>f.id===el.dataset.id);
+      if (!food) return;
+      selectFood(food);
+      document.getElementById('food-search').value=food.name;
+      resultsEl.classList.remove('visible');
+    };
+  });
+}
+
+function selectFood(food) {
+  selectedFood = food;
+  currentMult  = 1;
+  document.getElementById('multiplier-section').classList.add('visible');
+  document.getElementById('show-new-food-btn').style.display='none';
+  renderMultipliers();
+  updateMultTotal();
+}
+
+function clearFoodSelection() {
+  selectedFood = null;
+  document.getElementById('multiplier-section').classList.remove('visible');
+  document.getElementById('show-new-food-btn').style.display='';
+}
+
+function showNewFoodForm() {
+  document.getElementById('new-food-form').classList.add('visible');
+  document.getElementById('show-new-food-btn').style.display='none';
+  document.getElementById('multiplier-section').classList.remove('visible');
+}
+
+function addEntry() {
+  if (!selectedFood) return;
+  const entry = {
+    id:   Date.now().toString(),
+    name: selectedFood.name,
+    cal:  selectedFood.cal,
+    mult: currentMult,
+    time: new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'}),
+  };
+  if (!S.days[selectedDay]) S.days[selectedDay]=[];
+  S.days[selectedDay].push(entry);
+  persist();
+
+  const ok=document.getElementById('add-success');
+  ok.textContent='✓ Added '+entry.name;
+  ok.style.display='block';
+  setTimeout(()=>ok.style.display='none',2000);
+
+  document.getElementById('food-search').value='';
+  document.getElementById('food-results').classList.remove('visible');
+  clearFoodSelection();
+  renderTodayPage();
+  renderHeader();
+  renderDayStrip();
+}
+
+function removeEntry(dk, id) {
+  S.days[dk] = (S.days[dk]||[]).filter(e=>e.id!==id);
+  persist();
+  renderTodayPage();
+  renderHeader();
+  renderDayStrip();
+}
+
+function saveCustomFood() {
+  const name = document.getElementById('new-food-name').value.trim();
+  const cal  = parseInt(document.getElementById('new-food-cals').value)||0;
+  if (!name||!cal) return;
+  const food = { id:'u'+Date.now(), name, cal };
+  S.foods.push(food);
+  persist();
+  selectFood(food);
+  document.getElementById('food-search').value=food.name;
+  document.getElementById('new-food-form').classList.remove('visible');
+  document.getElementById('new-food-name').value='';
+  document.getElementById('new-food-cals').value='';
+}
+
+// ══════════════════════════════════════════════════════════════
+// CHECKLIST ACTIONS
+// ══════════════════════════════════════════════════════════════
+function toggleCheck(key) {
+  if (isSubmitted(selectedDay)) return;
+  const cl = getChecklist(selectedDay);
+  cl[key]  = !cl[key];
+  S.checklists[selectedDay] = cl;
+  persist();
+  renderTodayPage();
+}
+
+// ══════════════════════════════════════════════════════════════
+// SUBMIT
+// ══════════════════════════════════════════════════════════════
+function showConfirm() {
+  const dk    = selectedDay;
+  const cals  = getDayCalories(dk);
+  const lim   = getLimit(dk);
+  const under = cals>0 && cals<=lim;
+  const cl    = getChecklist(dk);
+  const pot   = calcDayScore(cl, under);
+  const newT  = Math.max(0, S.score.total-pot);
+
+  document.getElementById('confirm-pts').textContent = pot+' points';
+  document.getElementById('confirm-score-change').textContent =
+    'Score: '+S.score.total+' → '+newT;
+  const bonusMsg = document.getElementById('confirm-bonus-msg');
+  bonusMsg.style.display = (S.score.total-pot<=0)?'block':'none';
+
+  document.getElementById('submit-btn').style.display='none';
+  document.getElementById('confirm-box').style.display='block';
+}
+
+function cancelConfirm() {
+  document.getElementById('confirm-box').style.display='none';
+  document.getElementById('submit-btn').style.display='block';
+}
+
+function confirmSubmit() {
+  const dk    = selectedDay;
+  const cals  = getDayCalories(dk);
+  const lim   = getLimit(dk);
+  const under = cals>0 && cals<=lim;
+  const cl    = getChecklist(dk);
+  const earned= calcDayScore(cl, under);
+
+  const prevBonus = S.score.bonus;
+  let newTotal    = S.score.total - earned;
+  let newBonus    = S.score.bonus;
+  if (newTotal <= 0) { newBonus++; newTotal = 0; }
+
+  S.score.total       = newTotal;
+  S.score.bonus       = newBonus;
+  S.submittedDays[dk] = earned;
+  persist();
+
+  lastResult = { earned, bonusAdded: newBonus>prevBonus, newTotal };
+  document.getElementById('confirm-box').style.display='none';
+  renderAll();
+}
+
+// ══════════════════════════════════════════════════════════════
+// SCORE PAGE ACTIONS
+// ══════════════════════════════════════════════════════════════
+function applySetScore() {
+  const v = parseInt(document.getElementById('set-score-input').value);
+  if (isNaN(v)||v<0) return;
+  S.score.total = v;
+  persist();
+  document.getElementById('set-score-inline').classList.remove('visible');
+  document.getElementById('set-score-row').style.display='';
+  renderAll();
+}
+
+// ══════════════════════════════════════════════════════════════
+// UTIL
+// ══════════════════════════════════════════════════════════════
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ══════════════════════════════════════════════════════════════
+// EVENT WIRING
+// ══════════════════════════════════════════════════════════════
+function wireEvents() {
+
+  // Nav
+  document.querySelectorAll('.nav-btn').forEach(btn=>{
+    btn.onclick=()=>showPage(btn.dataset.page);
+  });
+
+  // Checklist checkboxes
+  document.getElementById('tablet-box').onclick = ()=>toggleCheck('tablet');
+  document.getElementById('office-box').onclick = ()=>toggleCheck('office');
+
+  // Steps input
+  document.getElementById('steps-input').addEventListener('input', e=>{
+    if (isSubmitted(selectedDay)) return;
+    const cl = getChecklist(selectedDay);
+    cl.steps = e.target.value;
+    S.checklists[selectedDay] = cl;
+    persist();
+    renderTodayPage();
+  });
+
+  // Submit
+  document.getElementById('submit-btn').onclick  = showConfirm;
+  document.getElementById('confirm-yes').onclick = confirmSubmit;
+  document.getElementById('confirm-no').onclick  = cancelConfirm;
+
+  // Food search
+  document.getElementById('food-search').addEventListener('input', e=>{
+    clearFoodSelection();
+    showFoodResults(e.target.value.trim());
+  });
+
+  // New food form
+  document.getElementById('show-new-food-btn').onclick  = showNewFoodForm;
+  document.getElementById('save-new-food').onclick      = saveCustomFood;
+  document.getElementById('cancel-new-food').onclick    = ()=>{
+    document.getElementById('new-food-form').classList.remove('visible');
+    document.getElementById('show-new-food-btn').style.display='';
+  };
+
+  // Add entry
+  document.getElementById('add-entry-btn').onclick = addEntry;
+
+  // Score page
+  document.getElementById('show-set-score').onclick = ()=>{
+    document.getElementById('set-score-input').value = S.score.total;
+    document.getElementById('set-score-inline').classList.add('visible');
+    document.getElementById('set-score-row').style.display='none';
+  };
+  document.getElementById('apply-set-score').onclick  = applySetScore;
+  document.getElementById('cancel-set-score').onclick = ()=>{
+    document.getElementById('set-score-inline').classList.remove('visible');
+    document.getElementById('set-score-row').style.display='';
+  };
+  document.getElementById('bonus-dec').onclick = ()=>{
+    S.score.bonus = Math.max(0, S.score.bonus-1); persist(); renderAll();
+  };
+  document.getElementById('bonus-inc').onclick = ()=>{
+    S.score.bonus++; persist(); renderAll();
+  };
+
+  // Settings
+  document.getElementById('save-settings').onclick = ()=>{
+    const wd = parseInt(document.getElementById('wd-limit').value)||2000;
+    const we = parseInt(document.getElementById('we-limit').value)||2400;
+    S.settings.weekdayLimit = wd;
+    S.settings.weekendLimit = we;
+    persist();
+    showPage('today');
+  };
+}
+
+// ══════════════════════════════════════════════════════════════
+// SERVICE WORKER (PWA offline support)
+// ══════════════════════════════════════════════════════════════
+function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  const swCode = `
+    const CACHE = 'fuel-tracker-v1';
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/fuel-tracker.html'])));
+      self.skipWaiting();
+    });
+    self.addEventListener('activate', e => {
+      e.waitUntil(caches.keys().then(keys =>
+        Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))
+      ));
+      self.clients.claim();
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+    });
+  `;
+  const blob = new Blob([swCode], {type:'application/javascript'});
+  const url  = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(url).catch(()=>{});
+}
+
+// ══════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════
+loadStore();
+wireEvents();
+renderAll();
+registerSW();
+</script>
+</body>
+</html>
